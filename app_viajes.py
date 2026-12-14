@@ -14,7 +14,7 @@ st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_
 st.markdown("""
     <style>
         /* Ocultar cabecera, menú y marca de agua */
-        header, [data-testid="stHeader"], [data-testid="stToolbar"],
+        [data-testid="stHeader"], [data-testid="stToolbar"],
         footer, .stApp > footer, [data-testid="stBottom"], [data-testid="stBottomBar"],
         [data-testid="stViewerBadge"], [class*="embeddedAppMetaInfoBar"], [class*="viewerBadge"] {
             display: none !important;
@@ -79,6 +79,17 @@ st.markdown("""
             color: #555555;
             font-size: 13px;
             line-height: 1.35;
+        }
+        /* Mostrar cabecera del calendario (Mes, Año y flechas) */
+        div[data-baseweb="calendar"] header {
+            display: flex !important;
+            visibility: visible !important;
+            background-color: #FFFFFF !important;
+            color: #03318e !important;
+        }
+        div[data-baseweb="calendar"] header button {
+            color: #03318e !important;
+            font-weight: 700 !important;
         }
     </style>
 """, unsafe_allow_html=True)
@@ -356,9 +367,19 @@ col_v1, col_v2, col_v3 = st.columns(3)
 with col_v1:
     pais = st.selectbox("País de Destino *", sorted(PAISES_DESTINO.keys()), index=sorted(PAISES_DESTINO.keys()).index("Estados Unidos"))
 with col_v2:
-    fecha_salida = st.date_input("Fecha de Salida *", value=date.today() + timedelta(days=7), min_value=date.today())
+    fecha_salida = st.date_input(
+        "Fecha de Salida *",
+        value=date.today() + timedelta(days=7),
+        min_value=date.today(),
+        format="DD/MM/YYYY"
+    )
 with col_v3:
-    fecha_retorno = st.date_input("Fecha de Retorno *", value=date.today() + timedelta(days=14), min_value=fecha_salida)
+    fecha_retorno = st.date_input(
+        "Fecha de Retorno *",
+        value=date.today() + timedelta(days=14),
+        min_value=fecha_salida,
+        format="DD/MM/YYYY"
+    )
 
 dias_viaje = (fecha_retorno - fecha_salida).days + 1
 st.caption(f"🗓️ Duración calculada: **{dias_viaje} días** | Zona detectada: **{PAISES_DESTINO[pais]}**" + (" (Espacio Schengen 🇪🇺)" if pais in PAISES_SCHENGEN else ""))
