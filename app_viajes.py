@@ -98,11 +98,12 @@ st.markdown("""
             visibility: visible !important;
             opacity: 1 !important;
         }
-        header:not([data-testid="stHeader"]) svg,
-        header:not([data-testid="stHeader"]) path {
-            fill: #FFFFFF !important;
-            stroke: #FFFFFF !important;
+       header:not([data-testid="stHeader"]) svg {
             color: #FFFFFF !important;
+            fill: #FFFFFF !important;
+        }
+        header:not([data-testid="stHeader"]) svg path:not([fill="none"]) {
+            fill: #FFFFFF !important;
         }
     </style>
 """, unsafe_allow_html=True)
