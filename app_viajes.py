@@ -3,10 +3,47 @@ import pandas as pd
 import urllib.parse
 from datetime import date, timedelta, datetime
 from generador_pdf_viajes import generar_pdf_viajes
+import gspread
+from google.oauth2.service_account import Credentials
 
 # --- CONFIGURACIÓN DE PÁGINA ---
 st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_icon="✈️", layout="centered")
 
+def obtener_hora_peru():
+    return datetime.utcnow() - timedelta(hours=5)
+
+def get_gspread_client():
+    try:
+        if "gcp_service_account" not in st.secrets:
+            return None
+        scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
+        creds_dict = dict(st.secrets["gcp_service_account"])
+        credentials = Credentials.from_service_account_info(creds_dict, scopes=scopes)
+        return gspread.authorize(credentials)
+    except Exception as e:
+        print(f"Error conexión Google Sheets: {e}")
+        return None
+
+def guardar_en_sheets(datos_fila):
+    try:
+        client = get_gspread_client()
+        if not client:
+            return
+        sheet = client.open("Cotizaciones_Viaje").sheet1
+        sheet.append_row(datos_fila)
+    except Exception as e:
+        print(f"Error al guardar en Cotizaciones_Viaje: {e}")
+
+def descargar_historial_sheets():
+    try:
+        client = get_gspread_client()
+        if not client:
+            return pd.DataFrame()
+        sheet = client.open("Cotizaciones_Viaje").sheet1
+        return pd.DataFrame(sheet.get_all_records())
+    except Exception as e:
+        st.error(f"Error descargando historial: {e}")
+        return pd.DataFrame()
 # --- ESTILOS CSS (MODO CAMALEÓN PARA IFRAME) ---
 st.markdown("""
     <style>
@@ -288,7 +325,33 @@ if st.button("Generar Propuesta", type="primary", use_container_width=True):
             "dias": dias_viaje,
             "edades": list(st.session_state["edades_viajeros"])
         }
-
+        
+if not df_res.empty:
+            st.session_state["folio_viaje"] += 1
+            ahora = obtener_hora_peru()
+            mejor = df_res.iloc[0]
+            hubo_campana = "Sí" if any(v > 0 for v in descuentos_campana.values()) else "No"
+            fila = [
+                ahora.strftime("%d/%m/%Y"),
+                ahora.strftime("%H:%M:%S"),
+                f"VJ-{st.session_state['folio_viaje']:04d}",
+                "Admin" if es_admin else "Cliente",
+                nombre.strip() or "Cliente",
+                str(celular),
+                correo,
+                pais,
+                PAISES_DESTINO[pais],
+                fecha_salida.strftime("%d/%m/%Y"),
+                fecha_retorno.strftime("%d/%m/%Y"),
+                dias_viaje,
+                len(st.session_state["edades_viajeros"]),
+                ", ".join(map(str, st.session_state["edades_viajeros"])),
+                mejor["Aseguradora"],
+                mejor["Plan"],
+                float(mejor["Prima_Final"]),
+                hubo_campana
+            ]
+            guardar_en_sheets(fila)
 # ==========================================
 # MOSTRAR RESULTADOS
 # ==========================================
@@ -367,3 +430,11 @@ with st.expander("🛡️ Acceso Interno YQ (Solo Empleados)"):
     st.text_input("Código de Autorización", type="password", placeholder="Ingresa clave", key="clave_admin")
     if es_admin:
         st.success("✅ Modo Corredor Activado. Sube al inicio para gestionar campañas y personalizar el PDF.")
+        if st.button("📊 Cargar Historial de Viajes"):
+            df_hist = descargar_historial_sheets()
+            if not df_hist.empty:
+                st.dataframe(df_hist, use_container_width=True)
+                csv = df_hist.to_csv(index=False).encode("utf-8-sig")
+                st.download_button("📥 Descargar CSV", csv, "Cotizaciones_Viaje.csv", "text/csv")
+            else:
+                st.info("Aún no hay registros en Cotizaciones_Viaje.")
