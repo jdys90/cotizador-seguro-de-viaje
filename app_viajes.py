@@ -351,7 +351,7 @@ with col_p3:
     correo = st.text_input("Correo Electrónico *", placeholder="cliente@correo.com")
 
 # --- 2. DETALLES DEL VIAJE ---
-st.subheader("2. Detalles del Viaje")
+st.markdown("<h3 style='color: #03318e; font-weight: 700; margin-top: 15px;'>2. Detalles del Viaje</h3>", unsafe_allow_html=True)
 col_v1, col_v2, col_v3 = st.columns(3)
 with col_v1:
     pais = st.selectbox("País de Destino *", sorted(PAISES_DESTINO.keys()), index=sorted(PAISES_DESTINO.keys()).index("Estados Unidos"))
@@ -364,7 +364,7 @@ dias_viaje = (fecha_retorno - fecha_salida).days + 1
 st.caption(f"🗓️ Duración calculada: **{dias_viaje} días** | Zona detectada: **{PAISES_DESTINO[pais]}**" + (" (Espacio Schengen 🇪🇺)" if pais in PAISES_SCHENGEN else ""))
 
 # --- 3. ASEGURADOS (EDADES DINÁMICAS) ---
-st.subheader("3. Asegurados")
+st.markdown("<h3 style='color: #03318e; font-weight: 700; margin-top: 15px;'>3. Asegurados</h3>", unsafe_allow_html=True)
 col_btn1, col_btn2, _ = st.columns([1.2, 1.2, 2])
 with col_btn1:
     if st.button("➕ Agregar Persona", use_container_width=True):
@@ -475,7 +475,7 @@ if res is not None:
         if any(e > 85 for e in perfil["edades"]):
             st.info("ℹ️ Para viajeros mayores de 85 años, se muestran los planes de **Pacífico Seguros**.")
 
-        st.subheader("📊 Comparativa de Planes Disponibles")
+        st.markdown("<h3 style='color: #03318e; font-weight: 700; margin-top: 15px;'>Comparativa de Planes Disponibles</h3>", unsafe_allow_html=True)
         df_vista = res[["Aseguradora", "Plan", "Gastos_Medicos", "Preexistentes", "Equipaje", "Cancelacion", "Prima_Final"]].copy()
         df_vista.columns = ["Aseguradora", "Plan", "Asist. Médica", "Preexist.", "Equipaje", "Cancelación", "Total (US$)"]
         st.dataframe(df_vista, use_container_width=True, hide_index=True)
