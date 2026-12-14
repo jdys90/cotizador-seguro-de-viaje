@@ -326,7 +326,7 @@ if st.button("Generar Propuesta", type="primary", use_container_width=True):
             "edades": list(st.session_state["edades_viajeros"])
         }
         
-    if not df_res.empty:
+        if not df_res.empty:
             st.session_state["folio_viaje"] += 1
             ahora = obtener_hora_peru()
             mejor = df_res.iloc[0]
