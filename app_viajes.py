@@ -640,3 +640,12 @@ with st.expander("🛡️ Acceso Interno YQ (Solo Empleados)"):
                 st.download_button("📥 Descargar CSV", csv, "Cotizaciones_Viaje.csv", "text/csv")
             else:
                 st.info("Aún no hay registros en Cotizaciones_Viaje.")
+        if st.button("Inspeccionar campos PDF La Positiva"):
+            from pypdf import PdfReader
+            for arch in ["solicitud_lp_individual.pdf", "solicitud_lp_multiples.pdf"]:
+                if os.path.exists(arch):
+                    reader = PdfReader(arch)
+                    campos = reader.get_fields()
+                    st.write(f"**{arch}** — Campos detectados: {len(campos) if campos else 0}")
+                    if campos:
+                        st.code("\n".join(list(campos.keys())))
