@@ -80,16 +80,21 @@ st.markdown("""
             font-size: 13px;
             line-height: 1.35;
         }
-        /* Mostrar cabecera del calendario (Mes, Año y flechas) */
+        /* Mostrar cabecera del calendario (Mes, Año y flechas en azul corporativo) */
         div[data-baseweb="calendar"] header {
             display: flex !important;
             visibility: visible !important;
             background-color: #FFFFFF !important;
-            color: #03318e !important;
+            border-bottom: 1px solid #E6E9EF !important;
         }
-        div[data-baseweb="calendar"] header button {
+        div[data-baseweb="calendar"] header *,
+        div[data-baseweb="calendar"] header button,
+        div[data-baseweb="calendar"] header button * {
             color: #03318e !important;
             font-weight: 700 !important;
+        }
+        div[data-baseweb="calendar"] header svg {
+            fill: #03318e !important;
         }
     </style>
 """, unsafe_allow_html=True)
