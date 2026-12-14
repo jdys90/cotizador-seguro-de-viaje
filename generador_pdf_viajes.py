@@ -319,9 +319,15 @@ def generar_pdf_viajes(perfil, df_res, id_recomendado, motivo_experto, folio):
             f"por US$ {row['Prima_Final']:,.2f}."
         )
         link_wa = f"https://wa.me/51906462225?text={urllib.parse.quote(msg_wa)}"
+        
+        if row["Aseguradora"] == "La Positiva":
+            sub_emision = "Emisión en 2 días hábiles<br/>(requiere solicitud firmada)"
+        else:
+            sub_emision = "Emisión inmediata"
+
         accion_html = (
-            f"<a href='{link_wa}' color='#089685'><font size='8.5'><b>► CONTRATAR</b></font></a><br/>"
-            f"<font size='6.8' color='#666666'>Emisión inmediata</font>"
+            f"<a href='{link_wa}' color='#089685'><font size='8.5'><b>&raquo; CONTRATAR</b></font></a><br/>"
+            f"<font size='6.5' color='#666666'>{sub_emision}</font>"
         )
 
         tabla_res.append([celda_plan, Paragraph(precio_html, st_td_c), Paragraph(accion_html, st_td_c)])
