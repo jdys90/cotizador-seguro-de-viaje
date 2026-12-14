@@ -6,6 +6,7 @@ import pandas as pd
 import urllib.parse
 from datetime import date, timedelta, datetime
 from generador_pdf_viajes import generar_pdf_viajes
+from llenador_solicitud_lp import generar_solicitud_lp_pdf
 import gspread
 from google.oauth2.service_account import Credentials
 
@@ -612,6 +613,179 @@ if res is not None:
                 st.link_button("📲 CONTRATAR VÍA WHATSAPP", link_wa, type="primary", use_container_width=True)
             with col_a2:
                 st.download_button("📄 DESCARGAR COTIZACIÓN PDF", pdf_cli, f"COTIVIAJE_{perfil['nombre'].split()[0]}.pdf", "application/pdf", use_container_width=True)
+         # --- MÓDULO DE SOLICITUD DIGITAL LA POSITIVA (100% EDITABLE) ---
+        tiene_planes_lp = any(res["Aseguradora"] == "La Positiva")
+        if tiene_planes_lp:
+            st.divider()
+            with st.expander("¿Elegiste La Positiva? Completa y descarga tu Solicitud oficial aquí (2 días hábiles)"):
+                st.caption("Hemos precargado los datos de tu cotización, pero puedes modificar cualquiera (por ejemplo, cambiar el contratante a una Empresa con RUC o ajustar fechas).")
+
+                # 1. Datos del viaje y plan (editables)
+                planes_lp_disp = [p.replace("Plan ", "") for p in res[res["Aseguradora"] == "La Positiva"]["Plan"].tolist()]
+                c_j1, c_j2, c_j3 = st.columns(3)
+                with c_j1:
+                    lp_plan = st.selectbox("Plan La Positiva", planes_lp_disp, key="lp_plan")
+                    lp_destino = st.text_input("Lugar de Destino", value=perfil["pais"], key="lp_dest")
+                with c_j2:
+                    lp_sal = st.date_input("Fecha de Salida", value=datetime.strptime(perfil["salida"], "%d/%m/%Y").date(), format="DD/MM/YYYY", key="lp_sal")
+                    lp_correo_pol = st.text_input("Correo para recibir póliza", value=perfil["correo"], key="lp_cpol")
+                with c_j3:
+                    lp_ret = st.date_input("Fecha de Retorno", value=datetime.strptime(perfil["retorno"], "%d/%m/%Y").date(), min_value=lp_sal, format="DD/MM/YYYY", key="lp_ret")
+                    n_default = min(len(perfil["edades"]), 5)
+                    lp_cant = st.number_input("Cantidad de asegurados (máx. 5 por solicitud)", min_value=1, max_value=5, value=n_default, key="lp_cant")
+
+                st.markdown("**1. Datos del Contratante (quien paga / factura)**")
+                tipo_persona = st.radio("Tipo de Contratante", ["Persona Natural", "Empresa (RUC)"], horizontal=True, key="lp_tp")
+
+                c_c1, c_c2, c_c3 = st.columns(3)
+                if tipo_persona == "Persona Natural":
+                    with c_c1:
+                        c_nom = st.text_input("Nombres y Apellidos *", value=perfil["nombre"], key="lp_cnom")
+                        c_tdoc = st.selectbox("Tipo Doc.", ["DNI", "CE"], key="lp_ctdoc")
+                        c_dir = st.text_input("Dirección *", key="lp_cdir")
+                    with c_c2:
+                        c_fnac = st.date_input("Fecha de Nacimiento", value=date(1990, 1, 1), min_value=date(1930, 1, 1), max_value=date.today(), format="DD/MM/YYYY", key="lp_cfnac")
+                        c_ndoc = st.text_input("N° Documento *", key="lp_cndoc")
+                        c_dist = st.text_input("Distrito *", key="lp_cdist")
+                    with c_c3:
+                        c_tel = st.text_input("Teléfono / Celular *", value=perfil["celular"], key="lp_ctel")
+                        c_mail = st.text_input("Correo Electrónico *", value=perfil["correo"], key="lp_cmail")
+                        c_prov = st.text_input("Provincia / Depto *", value="LIMA / LIMA", key="lp_cprov")
+                    c_c4, c_c5 = st.columns(2)
+                    with c_c4:
+                        c_ocup = st.text_input("Ocupación *", key="lp_cocup")
+                    with c_c5:
+                        c_ing = st.text_input("Ingreso Promedio Anual (S/)", key="lp_cing")
+                    mismo_aseg1 = st.checkbox("El Contratante también es el Asegurado 1 (copiar datos automáticamente)", value=True, key="lp_mismo")
+                else:
+                    with c_c1:
+                        c_nom = st.text_input("Razón Social *", placeholder="Ej. CONSTRUCTORA PERU S.A.C.", key="lp_cnom_emp")
+                        c_tdoc = "RUC"
+                        c_dir = st.text_input("Dirección Fiscal *", key="lp_cdir_emp")
+                    with c_c2:
+                        c_fnac = None
+                        c_ndoc = st.text_input("RUC (11 dígitos) *", max_chars=11, key="lp_cndoc_emp")
+                        c_dist = st.text_input("Distrito *", key="lp_cdist_emp")
+                    with c_c3:
+                        c_tel = st.text_input("Teléfono Empresa / Contacto *", value=perfil["celular"], key="lp_ctel_emp")
+                        c_mail = st.text_input("Correo Corporativo *", value=perfil["correo"], key="lp_cmail_emp")
+                        c_prov = st.text_input("Provincia / Depto *", value="LIMA / LIMA", key="lp_cprov_emp")
+                    c_c4, c_c5 = st.columns(2)
+                    with c_c4:
+                        c_ocup = st.text_input("Objeto Social / Giro *", key="lp_cocup_emp")
+                    with c_c5:
+                        c_ing = st.text_input("Ingreso Promedio Anual (S/)", key="lp_cing_emp")
+                    mismo_aseg1 = False
+
+                c_acepta = st.checkbox("Contratante acepta recibir ofertas/publicidad (finalidades secundarias)", value=False, key="lp_cpub")
+
+                # 2. Datos de cada Asegurado
+                st.markdown("**2. Datos de los Asegurados (Viajeros)**")
+                asegurados_form = []
+                for idx in range(int(lp_cant)):
+                    es_copia = (idx == 0 and mismo_aseg1)
+                    with st.expander(f"Asegurado {idx + 1}" + (" (mismos datos del Contratante)" if es_copia else ""), expanded=(idx == 0)):
+                        a1, a2, a3 = st.columns(3)
+                        with a1:
+                            a_nom = st.text_input("Nombres y Apellidos *", value=(c_nom if es_copia else ""), key=f"lp_anom_{idx}")
+                            a_tdoc = st.selectbox("Tipo Doc.", ["DNI", "CE", "PASAPORTE"], index=(0 if (es_copia and c_tdoc == "DNI") else (1 if (es_copia and c_tdoc == "CE") else 0)), key=f"lp_atdoc_{idx}")
+                            a_sexo = st.selectbox("Sexo", ["M", "F"], key=f"lp_asex_{idx}")
+                            a_dir = st.text_input("Dirección", value=(c_dir if es_copia else c_dir), key=f"lp_adir_{idx}")
+                        with a2:
+                            edad_ref = perfil["edades"][idx] if idx < len(perfil["edades"]) else 30
+                            anio_est = max(1930, date.today().year - edad_ref)
+                            fnac_def = c_fnac if (es_copia and c_fnac) else date(anio_est, 1, 1)
+                            a_fnac = st.date_input("Fecha Nacimiento *", value=fnac_def, min_value=date(1930, 1, 1), max_value=date.today(), format="DD/MM/YYYY", key=f"lp_afnac_{idx}")
+                            a_ndoc = st.text_input("N° Documento *", value=(c_ndoc if es_copia else ""), key=f"lp_andoc_{idx}")
+                            a_ec = st.selectbox("Estado Civil", ["Soltero", "Casado", "Conviviente", "Divorciado", "Separado", "Viudo"], key=f"lp_aec_{idx}")
+                            a_dist = st.text_input("Distrito", value=c_dist, key=f"lp_adist_{idx}")
+                        with a3:
+                            a_tel = st.text_input("Teléfono", value=(c_tel if es_copia else ""), key=f"lp_atel_{idx}")
+                            a_mail = st.text_input("Correo", value=(c_mail if es_copia else ""), key=f"lp_amail_{idx}")
+                            a_prov = st.text_input("Provincia / Depto", value=c_prov, key=f"lp_aprov_{idx}")
+                            rel_def = "TITULAR" if es_copia else ("LABORAL / COLABORADOR" if tipo_persona == "Empresa (RUC)" else "FAMILIAR")
+                            a_rel = st.text_input("Relación con Contratante *", value=rel_def, key=f"lp_arel_{idx}")
+
+                        a4, a5 = st.columns(2)
+                        with a4:
+                            a_ocup = st.text_input("Ocupación", value=(c_ocup if es_copia else ""), key=f"lp_aocup_{idx}")
+                        with a5:
+                            a_ing = st.text_input("Ingreso Anual (S/)", value=(c_ing if es_copia else ""), key=f"lp_aing_{idx}")
+
+                        # Beneficiario (solo aplica al formulario de Múltiples Asegurados)
+                        ben_nom, ben_par, ben_pct = "", "", "100%"
+                        if int(lp_cant) > 1:
+                            b1, b2, b3 = st.columns([2, 1.2, 0.8])
+                            with b1:
+                                ben_nom = st.text_input("Beneficiario Muerte Accidental (opcional)", placeholder="Ej. Herederos Legales o nombre", key=f"lp_bnom_{idx}")
+                            with b2:
+                                ben_par = st.text_input("Parentesco", key=f"lp_bpar_{idx}")
+                            with b3:
+                                ben_pct = st.text_input("%", value="100%", key=f"lp_bpct_{idx}")
+
+                        # Declaración de salud
+                        a_pre = st.radio(f"¿Asegurado {idx + 1} tiene enfermedades preexistentes (HTA, diabetes, crónicas)?", ["NO", "SÍ"], horizontal=True, key=f"lp_apre_{idx}")
+                        a_diag = st.text_input("Especificar diagnóstico o dolencia *", key=f"lp_adiag_{idx}") if a_pre == "SÍ" else ""
+                        a_pub = st.checkbox("Acepta recibir ofertas/publicidad (finalidades secundarias)", value=False, key=f"lp_apub_{idx}")
+
+                        asegurados_form.append({
+                            "nombre": a_nom, "tipo_doc": a_tdoc, "nro_doc": a_ndoc,
+                            "fecha_nac": a_fnac, "sexo": a_sexo, "estado_civil": a_ec,
+                            "direccion": a_dir, "distrito": a_dist, "provincia": a_prov,
+                            "correo": a_mail, "telefono": a_tel, "ocupacion": a_ocup,
+                            "ingreso": a_ing, "relacion": a_rel,
+                            "ben_nombre": ben_nom, "ben_parentesco": ben_par, "ben_pct": ben_pct,
+                            "preexistente": a_pre, "diagnostico": a_diag, "acepta_pub": a_pub,
+                        })
+
+                # 3. Contacto de emergencia
+                st.markdown("**3. Contacto en caso de Emergencia**")
+                e1, e2, e3 = st.columns(3)
+                with e1:
+                    em_nom = st.text_input("Nombres y Apellidos *", key="lp_emnom")
+                with e2:
+                    em_cel = st.text_input("Teléfono Celular *", key="lp_emcel")
+                with e3:
+                    em_fijo = st.text_input("Teléfono Fijo (opcional)", key="lp_emfijo")
+
+                if st.button("Generar Solicitud La Positiva Lista para Firmar", type="primary", use_container_width=True, key="btn_gen_sol_lp"):
+                    faltan = not c_nom.strip() or not c_ndoc.strip() or not em_nom.strip() or not em_cel.strip() or any(not x["nombre"].strip() or not x["nro_doc"].strip() for x in asegurados_form)
+                    if faltan:
+                        st.error("Por favor completa al menos los nombres, documentos obligatorios (*) y el contacto de emergencia.")
+                    else:
+                        datos_sol = {
+                            "fecha_hoy": obtener_hora_peru().date(),
+                            "acepta_pub_contratante": c_acepta,
+                            "contratante": {
+                                "tipo_persona": tipo_persona, "nombre": c_nom, "tipo_doc": c_tdoc,
+                                "nro_doc": c_ndoc, "fecha_nac": c_fnac, "direccion": c_dir,
+                                "distrito": c_dist, "provincia": c_prov, "correo": c_mail,
+                                "telefono": c_tel, "ocupacion": c_ocup, "ingreso": c_ing,
+                            },
+                            "asegurados": asegurados_form,
+                            "emergencia": {"nombre": em_nom, "celular": em_cel, "fijo": em_fijo},
+                            "viaje": {
+                                "destino": lp_destino, "fecha_salida": lp_sal, "fecha_retorno": lp_ret,
+                                "plan": lp_plan, "correo_poliza": lp_correo_pol or c_mail,
+                            },
+                        }
+                        try:
+                            pdf_sol = generar_solicitud_lp_pdf(datos_sol)
+                            st.success("Solicitud oficial generada. Descárgala, fírmala y envíanosla por WhatsApp para iniciar la emisión (2 días hábiles).")
+                            cs1, cs2 = st.columns(2)
+                            with cs1:
+                                st.download_button(
+                                    "Descargar Solicitud La Positiva (PDF)",
+                                    pdf_sol,
+                                    f"SOLICITUD_LP_{c_nom.split()[0].upper()}.pdf",
+                                    "application/pdf",
+                                    use_container_width=True
+                                )
+                            with cs2:
+                                msg_lp = f"Hola YQ Corredores, ya generé mi Solicitud de Seguro Viajero La Positiva ({lp_plan}, destino {lp_destino}) a nombre de {c_nom}. Te la envío firmada para emisión."
+                                st.link_button("Enviar Solicitud Firmada por WhatsApp", f"https://wa.me/51906462225?text={urllib.parse.quote(msg_lp)}", use_container_width=True)
+                        except FileNotFoundError:
+                            st.error("Faltan subir las plantillas 'solicitud_lp_individual.pdf' y 'solicitud_lp_multiples.pdf' al repositorio de GitHub.")       
 
 # --- CIERRE HUMANO (SALVAVIDAS UX) ---
 if st.session_state.get("resultados_viaje") is None:
