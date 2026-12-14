@@ -9,7 +9,79 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 # --- CONFIGURACIÓN DE PÁGINA ---
-st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_icon="✈️", layout="centered")
+st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_icon="🛡️", layout="centered")
+
+st.markdown("""
+    <style>
+        /* Ocultar cabecera, menú y marca de agua */
+        header, [data-testid="stHeader"], [data-testid="stToolbar"],
+        footer, .stApp > footer, [data-testid="stBottom"], [data-testid="stBottomBar"],
+        [data-testid="stViewerBadge"], [class*="embeddedAppMetaInfoBar"], [class*="viewerBadge"] {
+            display: none !important;
+            visibility: hidden !important;
+        }
+        a[href*="streamlit"] {display: none !important; pointer-events: none !important;}
+        .block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
+
+        /* Botón principal (Generar Propuesta) */
+        div.stButton > button[kind="primary"] {
+            background-color: #03318e !important;
+            color: white !important;
+            border: 2px solid #03318e !important;
+            border-radius: 8px !important;
+            height: 48px !important;
+        }
+        div.stButton > button[kind="primary"]:hover {
+            background-color: #022266 !important;
+            border-color: #022266 !important;
+        }
+        div.stButton > button[kind="primary"] * {
+            font-size: 16px !important;
+            font-weight: 700 !important;
+            color: white !important;
+        }
+
+        /* Botón Descargar PDF */
+        div[data-testid="stDownloadButton"] button {
+            background-color: #03318e !important;
+            color: white !important;
+            border: 2px solid #03318e !important;
+            border-radius: 8px !important;
+            height: 48px !important;
+            width: 100% !important;
+        }
+        div[data-testid="stDownloadButton"] button:hover {
+            background-color: #022266 !important;
+        }
+        div[data-testid="stDownloadButton"] button * {
+            font-size: 16px !important;
+            font-weight: 700 !important;
+            color: white !important;
+        }
+
+        /* Tarjetas corporativas */
+        .yq-card {
+            background-color: #F8F9FA;
+            border-left: 4px solid #089685;
+            border-radius: 8px;
+            padding: 16px 12px;
+            text-align: center;
+            min-height: 115px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .yq-card-title {
+            color: #03318e;
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+        .yq-card-text {
+            color: #555555;
+            font-size: 13px;
+            line-height: 1.35;
+        }
+    </style>
+""", unsafe_allow_html=True)
 
 def obtener_hora_peru():
     return datetime.utcnow() - timedelta(hours=5)
@@ -236,9 +308,37 @@ def cotizar_viaje(pais, dias, edades, descuentos):
 # ==========================================
 # INTERFAZ DE USUARIO
 # ==========================================
-st.title("✈️ Cotizador de Seguro de Viaje")
+origen_url = st.query_params.get("origen", "")
+if origen_url != "web":
+    if os.path.exists("logo_web.png"):
+        c_l1, c_l2, c_l3 = st.columns([1.2, 1.6, 1.2])
+        with c_l2:
+            st.image("logo_web.png", use_container_width=True)
+
+    st.markdown("""
+        <div style="text-align: center; padding: 10px 0px 18px 0px;">
+            <h1 style="color: #03318e; font-size: 2.1rem; font-weight: 800; line-height: 1.2; margin-bottom: 10px;">
+                El mismo seguro de viaje. Mejor tarifa.<br>Asesoría privada gratuita.
+            </h1>
+            <p style="color: #3c3c3c; font-size: 1.05rem; margin: 0;">
+                Comparamos planes internacionales de <b>Pacífico y La Positiva</b> con respaldo médico 24/7 y descuentos de agencia.
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
+
+    c_t1, c_t2, c_t3 = st.columns(3)
+    with c_t1:
+        st.markdown("<div class='yq-card'><div class='yq-card-title'>Respaldo SBS</div><div class='yq-card-text'>Corredores oficiales y regulados</div></div>", unsafe_allow_html=True)
+    with c_t2:
+        st.markdown("<div class='yq-card'><div class='yq-card-title'>Tarifas Preferenciales</div><div class='yq-card-text'>Descuentos adicionales de agencia</div></div>", unsafe_allow_html=True)
+    with c_t3:
+        st.markdown("<div class='yq-card'><div class='yq-card-title'>Asistencia 24/7</div><div class='yq-card-text'>Acompañamiento en emergencias en el exterior</div></div>", unsafe_allow_html=True)
+    st.divider()
+
 if es_admin:
-    st.success("🛡️ **Modo Administrador / Asesor Activo**")
+    st.success("Modo Administrador / Asesor Activo")
+
+st.markdown("<h3 style='color: #03318e; font-weight: 700; margin-bottom: 10px;'>1. Datos de Contacto</h3>", unsafe_allow_html=True)
 
 # --- 1. DATOS PERSONALES ---
 st.subheader("1. Datos de Contacto")
@@ -246,9 +346,9 @@ col_p1, col_p2, col_p3 = st.columns(3)
 with col_p1:
     nombre = st.text_input("Nombre y Apellido *", placeholder="Ej. Juan Pérez")
 with col_p2:
-    celular = st.text_input("Celular / WhatsApp *", placeholder="Ej. 999888777")
+    celular = st.text_input("Celular / WhatsApp *", max_chars=9, placeholder="Ej. 999888777")
 with col_p3:
-    correo = st.text_input("Correo Electrónico", placeholder="correo@ejemplo.com")
+    correo = st.text_input("Correo Electrónico *", placeholder="cliente@correo.com")
 
 # --- 2. DETALLES DEL VIAJE ---
 st.subheader("2. Detalles del Viaje")
@@ -311,8 +411,15 @@ st.divider()
 
 # --- BOTÓN PRINCIPAL DE COTIZACIÓN ---
 if st.button("Generar Propuesta", type="primary", use_container_width=True):
-    if es_cliente and (not nombre.strip() or len("".join(filter(str.isdigit, celular))) < 9):
-        st.warning("⚠️ Por favor ingresa tu nombre y un número de celular válido (9 dígitos) para ver las tarifas.")
+    celular_limpio = "".join(filter(str.isdigit, str(celular))) if celular else ""
+    correo_limpio = str(correo).strip() if correo else ""
+
+    if es_cliente and not nombre.strip():
+        st.error("Por favor ingresa tu Nombre y Apellido para personalizar tu cotización.")
+    elif es_cliente and (len(celular_limpio) != 9 or not celular_limpio.startswith("9")):
+        st.error("Por favor ingresa un número de celular válido de 9 dígitos que empiece con 9 (Ej: 999888777).")
+    elif es_cliente and (not correo_limpio or not re.match(r"^[\w\.-]+@[\w\.-]+\.\w+$", correo_limpio)):
+        st.error("Por favor ingresa un correo electrónico válido (Ej: nombre@correo.com).")
     else:
         df_res = cotizar_viaje(pais, dias_viaje, st.session_state["edades_viajeros"], descuentos_campana)
         st.session_state["resultados_viaje"] = df_res
