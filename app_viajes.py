@@ -14,7 +14,7 @@ st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_
 st.markdown("""
     <style>
         /* Ocultar cabecera, menú y marca de agua */
-        [data-testid="stHeader"], [data-testid="stToolbar"],
+        header[data-testid="stHeader"], [data-testid="stToolbar"],
         footer, .stApp > footer, [data-testid="stBottom"], [data-testid="stBottomBar"],
         [data-testid="stViewerBadge"], [class*="embeddedAppMetaInfoBar"], [class*="viewerBadge"] {
             display: none !important;
