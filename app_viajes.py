@@ -1,3 +1,4 @@
+import unicodedata
 import re
 import os
 import streamlit as st
@@ -264,8 +265,65 @@ COBERTURAS_PAC = {
         "Plus":      {"med": "US$ 50,000", "pre": "US$ 500", "eq": "US$ 1,500", "can": "US$ 1,000"},
     },
 }
+def normalizar_txt(texto):
+    if pd.isna(texto):
+        return ""
+    t = str(texto).strip().upper()
+    return "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
 
-# --- FUNCIONES DE CÁLCULO ---
+def get_mes_actual():
+    mes_num = obtener_hora_peru().month
+    meses = {
+        1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
+        5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
+        9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
+    }
+    return meses[mes_num]
+
+def cargar_descuentos_excel(zona_actual):
+    descuentos = {
+        ("La Positiva", "Clásico"): 0,
+        ("La Positiva", "Continental VIP"): 0,
+        ("La Positiva", "Europa"): 0,
+        ("Pacífico", "Económico"): 0,
+        ("Pacífico", "Básico"): 0,
+        ("Pacífico", "Plus"): 0,
+    }
+    if not os.path.exists("campanas_viaje.xlsx"):
+        return descuentos
+    try:
+        df_c = pd.read_excel("campanas_viaje.xlsx", engine="openpyxl")
+        df_c.columns = df_c.columns.str.strip()
+        zona_norm = normalizar_txt(zona_actual)
+        mes_hoy_norm = normalizar_txt(get_mes_actual())
+
+        for _, row in df_c.iterrows():
+            # Validar Mes (acepta "TODOS", el mes exacto o varios separados por coma)
+            mes_celda = normalizar_txt(row.get("Mes", "TODOS")).replace("SETIEMBRE", "SEPTIEMBRE")
+            meses_lista = [m.strip() for m in re.split(r"[,;/]", mes_celda) if m.strip()]
+            if "TODOS" not in meses_lista and mes_hoy_norm not in meses_lista:
+                continue
+
+            # Validar Zona
+            z_fila = normalizar_txt(row.get("Zona", "TODOS"))
+            if z_fila not in ("TODOS", "", zona_norm):
+                continue
+
+            cia_norm = normalizar_txt(row.get("Aseguradora", ""))
+            plan_norm = normalizar_txt(row.get("Plan", ""))
+            try:
+                pct = int(float(row.get("Porcentaje_Descuento", 0)))
+            except Exception:
+                pct = 0
+
+            for (cia_k, plan_k) in list(descuentos.keys()):
+                if normalizar_txt(cia_k) == cia_norm and normalizar_txt(plan_k) == plan_norm:
+                    descuentos[(cia_k, plan_k)] = pct
+    except Exception as e:
+        st.warning(f"No se pudo leer campanas_viaje.xlsx: {e}")
+    return descuentos
+    
+    # --- FUNCIONES DE CÁLCULO ---
 def cotizar_viaje(pais, dias, edades, descuentos):
     zona_pac = PAISES_DESTINO[pais]
     es_schengen = pais in PAISES_SCHENGEN
@@ -419,28 +477,28 @@ for i, edad_actual in enumerate(st.session_state["edades_viajeros"]):
         nuevas_edades.append(ed)
 st.session_state["edades_viajeros"] = nuevas_edades
 
-# --- CAMPAÑAS DE DESCUENTO (EN MEMORIA / EDITABLE POR ADMIN) ---
-descuentos_campana = {
-    ("La Positiva", "Clásico"): 0,
-    ("La Positiva", "Continental VIP"): 0,
-    ("La Positiva", "Europa"): 0,
-    ("Pacífico", "Económico"): 0,
-    ("Pacífico", "Básico"): 0,
-    ("Pacífico", "Plus"): 0,
-}
+# --- CAMPAÑAS DE DESCUENTO (LEÍDAS DESDE EXCEL + EDITABLE POR ADMIN) ---
+mes_actual = get_mes_actual()
+descuentos_campana = cargar_descuentos_excel(PAISES_DESTINO[pais])
 
 if es_admin:
-    with st.expander("🎯 Campañas de Descuento (Modo Admin)"):
-        st.write("Aplica descuentos porcentuales (%) por aseguradora y plan:")
+    with st.expander(f"Campañas {mes_actual} (Cargadas desde Excel - Modo Admin)"):
+        st.write("Valores precargados desde **campanas_viaje.xlsx**. Puedes ajustarlos manualmente para esta cotización:")
         c_d1, c_d2 = st.columns(2)
         with c_d1:
             st.markdown("**La Positiva**")
             for p in ["Clásico", "Continental VIP", "Europa"]:
-                descuentos_campana[("La Positiva", p)] = st.number_input(f"LP {p} (%)", 0, 50, 0, key=f"dscto_lp_{p}")
+                val_ini = descuentos_campana[("La Positiva", p)]
+                descuentos_campana[("La Positiva", p)] = st.number_input(
+                    f"LP {p} (%)", 0, 80, value=val_ini, key=f"dscto_lp_{p}_{PAISES_DESTINO[pais]}"
+                )
         with c_d2:
             st.markdown("**Pacífico**")
             for p in ["Económico", "Básico", "Plus"]:
-                descuentos_campana[("Pacífico", p)] = st.number_input(f"Pacífico {p} (%)", 0, 50, 0, key=f"dscto_pac_{p}")
+                val_ini = descuentos_campana[("Pacífico", p)]
+                descuentos_campana[("Pacífico", p)] = st.number_input(
+                    f"Pacífico {p} (%)", 0, 80, value=val_ini, key=f"dscto_pac_{p}_{PAISES_DESTINO[pais]}"
+                )
 
 st.divider()
 
