@@ -424,7 +424,6 @@ if es_admin:
 st.markdown("<h3 style='color: #03318e; font-weight: 700; margin-bottom: 10px;'>1. Datos de Contacto</h3>", unsafe_allow_html=True)
 
 # --- 1. DATOS PERSONALES ---
-st.subheader("1. Datos de Contacto")
 col_p1, col_p2, col_p3 = st.columns(3)
 with col_p1:
     nombre = st.text_input("Nombre y Apellido *", placeholder="Ej. Juan Pérez")
@@ -640,12 +639,4 @@ with st.expander("🛡️ Acceso Interno YQ (Solo Empleados)"):
                 st.download_button("📥 Descargar CSV", csv, "Cotizaciones_Viaje.csv", "text/csv")
             else:
                 st.info("Aún no hay registros en Cotizaciones_Viaje.")
-        if st.button("Inspeccionar campos PDF La Positiva"):
-            from pypdf import PdfReader
-            for arch in ["solicitud_lp_individual.pdf", "solicitud_lp_multiples.pdf"]:
-                if os.path.exists(arch):
-                    reader = PdfReader(arch)
-                    campos = reader.get_fields()
-                    st.write(f"**{arch}** — Campos detectados: {len(campos) if campos else 0}")
-                    if campos:
-                        st.code("\n".join(list(campos.keys())))
+       
