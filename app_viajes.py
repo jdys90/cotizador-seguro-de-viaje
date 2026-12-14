@@ -14,7 +14,7 @@ st.set_page_config(page_title="Cotizador Seguro de Viaje | YQ Corredores", page_
 st.markdown("""
     <style>
         /* Ocultar cabecera, menú y marca de agua */
-        header[data-testid="stHeader"], [data-testid="stToolbar"],
+        header:not[data-testid="stHeader"], [data-testid="stToolbar"],
         footer, .stApp > footer, [data-testid="stBottom"], [data-testid="stBottomBar"],
         [data-testid="stViewerBadge"], [class*="embeddedAppMetaInfoBar"], [class*="viewerBadge"] {
             display: none !important;
@@ -81,22 +81,27 @@ st.markdown("""
             line-height: 1.35;
         }
        /* Mostrar cabecera del calendario (Mes, Año y flechas) */
-        div[data-baseweb="calendar"] > div:first-child {
+        header:not([data-testid="stHeader"]) {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
             background-color: #03318e !important;
             border-radius: 8px 8px 0 0 !important;
-            padding: 8px 6px !important;
+            padding: 6px 8px !important;
         }
-        div[data-baseweb="calendar"] > div:first-child button,
-        div[data-baseweb="calendar"] > div:first-child span,
-        div[data-baseweb="calendar"] > div:first-child div {
+        header:not([data-testid="stHeader"]) button,
+        header:not([data-testid="stHeader"]) span,
+        header:not([data-testid="stHeader"]) div {
             color: #FFFFFF !important;
             background-color: transparent !important;
             font-weight: 700 !important;
-            opacity: 1 !important;
             visibility: visible !important;
+            opacity: 1 !important;
         }
-        div[data-baseweb="calendar"] > div:first-child svg {
+        header:not([data-testid="stHeader"]) svg,
+        header:not([data-testid="stHeader"]) path {
             fill: #FFFFFF !important;
+            stroke: #FFFFFF !important;
             color: #FFFFFF !important;
         }
     </style>
