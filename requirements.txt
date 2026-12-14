@@ -1,0 +1,6 @@
+streamlit
+pandas
+reportlab
+gspread
+google-auth
+requests
