@@ -80,21 +80,24 @@ st.markdown("""
             font-size: 13px;
             line-height: 1.35;
         }
-        /* Mostrar cabecera del calendario (Mes, Año y flechas en azul corporativo) */
-        div[data-baseweb="calendar"] header {
-            display: flex !important;
-            visibility: visible !important;
-            background-color: #FFFFFF !important;
-            border-bottom: 1px solid #E6E9EF !important;
+       /* Mostrar cabecera del calendario (Mes, Año y flechas) */
+        div[data-baseweb="calendar"] > div:first-child {
+            background-color: #03318e !important;
+            border-radius: 8px 8px 0 0 !important;
+            padding: 8px 6px !important;
         }
-        div[data-baseweb="calendar"] header *,
-        div[data-baseweb="calendar"] header button,
-        div[data-baseweb="calendar"] header button * {
-            color: #03318e !important;
+        div[data-baseweb="calendar"] > div:first-child button,
+        div[data-baseweb="calendar"] > div:first-child span,
+        div[data-baseweb="calendar"] > div:first-child div {
+            color: #FFFFFF !important;
+            background-color: transparent !important;
             font-weight: 700 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
         }
-        div[data-baseweb="calendar"] header svg {
-            fill: #03318e !important;
+        div[data-baseweb="calendar"] > div:first-child svg {
+            fill: #FFFFFF !important;
+            color: #FFFFFF !important;
         }
     </style>
 """, unsafe_allow_html=True)
